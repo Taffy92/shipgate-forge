@@ -1,0 +1,5 @@
+node_modules/
+.forge-env.ps1
+dist/
+*.log
+.DS_Store

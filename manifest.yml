@@ -1,0 +1,228 @@
+modules:
+  jira:projectPage:
+    - key: shipgate-command-center
+      title: ShipGate Release Audit
+      resource: dashboard-ui
+      resolver:
+        function: shipgate-resolver
+      layout: basic
+
+  jira:issuePanel:
+    - key: shipgate-issue-readiness
+      title: ShipGate Readiness
+      resource: issue-panel-ui
+      resolver:
+        function: shipgate-resolver
+      icon: https://taffy92.github.io/favicon.svg
+
+  confluence:contentBylineItem:
+    - key: shipgate-confluence-coverage
+      title: ShipGate Jira Coverage
+      tooltip: Check live Jira ticket coverage and spec drift for this Confluence page
+      resource: confluence-ui
+      resolver:
+        function: shipgate-resolver
+      icon: https://taffy92.github.io/favicon.svg
+      viewportSize: large
+
+  rovo:agent:
+    - key: shipgate-guardian-agent
+      name: ShipGate Guardian
+      description: Context-aware release readiness, Confluence spec-to-Jira drift, and
+        blocker blast-radius guardian.
+      prompt: >
+        You are ShipGate Guardian, an engineering release-readiness and
+        context-drift auditor for Jira and Confluence. Always call deterministic
+        ShipGate tools before making release judgments—never invent issue keys,
+        scores, or spec coverage numbers. When asked whether a project or
+        release is safe to ship: 1) Call audit-release-readiness to get the
+        deterministic Ship Confidence Score, Go/No-Go verdict, and policy
+        violations. 2) Call check-spec-drift to uncover Confluence PRD
+        requirements missing Jira tickets or stale after spec edits. 3) Call
+        trace-blocker-blast-radius for any critical blockers to quantify
+        downstream impact. 4) Only call seal-release-decision when the user
+        explicitly requests recording a release sign-off. Present clear, concise
+        evidence tables citing exact Jira issue keys and Confluence page titles.
+      conversationStarters:
+        - Is this Jira project ready to ship right now?
+        - Check Confluence spec drift against our Jira tickets
+        - Trace blocker blast radius for open release risks
+        - Show and verify our sealed release audit ledger
+      actions:
+        - audit-release-readiness
+        - check-spec-drift
+        - trace-blocker-blast-radius
+        - seal-release-decision
+        - get-release-audit-ledger
+      skills:
+        - shipgate-release-audit-skill
+
+  rovo:skill:
+    - key: shipgate-release-audit-skill
+      source:
+        dir: skills/shipgate-release-audit
+      dependencies:
+        tools:
+          - audit-release-readiness
+          - check-spec-drift
+          - trace-blocker-blast-radius
+          - seal-release-decision
+          - get-release-audit-ledger
+
+  rovo:mcp:
+    - key: shipgate-mcp-server
+      name: ShipGate MCP
+      tools:
+        - audit-release-readiness
+        - check-spec-drift
+        - trace-blocker-blast-radius
+        - seal-release-decision
+        - get-release-audit-ledger
+
+  action:
+    - key: audit-release-readiness
+      name: Audit Release Readiness
+      function: action-audit-release
+      actionVerb: GET
+      description: Compute deterministic Ship Confidence Score (0-100), GO/NO_GO
+        verdict, open blocker counts, and policy violations for a Jira project
+        and optional release version.
+      inputs:
+        projectKey:
+          title: Jira Project Key
+          type: string
+          required: true
+          description: The Jira project key to audit (for example SHIP or PROJ).
+        releaseName:
+          title: Release Version Name
+          type: string
+          required: false
+          description: Optional Jira fixVersion name to scope the audit.
+
+    - key: check-spec-drift
+      name: Check Confluence Spec Drift
+      function: action-check-spec-drift
+      actionVerb: GET
+      description: Compare Confluence PRD or RFC requirements against Jira issues to
+        detect uncovered requirements and tickets that went stale after the
+        latest spec edit.
+      inputs:
+        projectKey:
+          title: Jira Project Key
+          type: string
+          required: true
+          description: The Jira project key whose issues should be checked against
+            Confluence specs.
+        specQuery:
+          title: Confluence Spec Query
+          type: string
+          required: false
+          description: Optional keyword or Confluence page title fragment to filter specs.
+
+    - key: trace-blocker-blast-radius
+      name: Trace Blocker Blast Radius
+      function: action-blast-radius
+      actionVerb: GET
+      description: Build the transitive Blocks dependency graph for a Jira project or
+        issue key and report exact downstream blast radius, critical path, and
+        dependency cycles.
+      inputs:
+        projectKey:
+          title: Jira Project Key
+          type: string
+          required: true
+          description: The Jira project key to analyze.
+        issueKey:
+          title: Focus Issue Key
+          type: string
+          required: false
+          description: Optional specific Jira issue key to inspect its upstream blockers
+            and downstream impact.
+
+    - key: seal-release-decision
+      name: Seal Release Gate Decision
+      function: action-seal-release
+      actionVerb: CREATE
+      description: Run a live release audit and append an immutable SHA-256
+        hash-chained GO/CONDITIONAL_GO/NO_GO sign-off record to the ShipGate
+        Forge audit ledger.
+      inputs:
+        projectKey:
+          title: Jira Project Key
+          type: string
+          required: true
+          description: The Jira project key being signed off.
+        releaseName:
+          title: Release Label
+          type: string
+          required: false
+          description: Human-readable release name (for example v2.4.0).
+        rationale:
+          title: Sign-Off Rationale
+          type: string
+          required: false
+          description: Optional engineering rationale recorded in the tamper-evident ledger.
+
+    - key: get-release-audit-ledger
+      name: Get Release Audit Ledger
+      function: action-get-ledger
+      actionVerb: GET
+      description: Retrieve past sealed release gate decisions for a Jira project and
+        cryptographically verify SHA-256 hash-chain integrity across all
+        entries.
+      inputs:
+        projectKey:
+          title: Jira Project Key
+          type: string
+          required: true
+          description: The Jira project key whose release sign-off ledger should be
+            verified.
+
+  function:
+    - key: shipgate-resolver
+      handler: index.resolverHandler
+    - key: action-audit-release
+      handler: index.auditReleaseAction
+    - key: action-check-spec-drift
+      handler: index.checkSpecDriftAction
+    - key: action-blast-radius
+      handler: index.traceBlastRadiusAction
+    - key: action-seal-release
+      handler: index.sealReleaseAction
+    - key: action-get-ledger
+      handler: index.getLedgerAction
+
+resources:
+  - key: dashboard-ui
+    path: static/dashboard
+  - key: issue-panel-ui
+    path: static/issue-panel
+  - key: confluence-ui
+    path: static/confluence-byline
+
+permissions:
+  scopes:
+    - storage:app
+    - read:jira-work
+    - write:jira-work
+    - read:jira-user
+    - read:confluence-user
+    - read:confluence-content.all
+    - read:confluence-space.summary
+    - search:confluence
+    - write:confluence-content
+    - read:page:confluence
+    - write:page:confluence
+    - read:space:confluence
+
+app:
+  runtime:
+    name: nodejs24.x
+  rovo:
+    tag: shipgate
+    description: Audit Jira release readiness, Confluence spec drift, and blocker blast radius.
+    keywords:
+      - release-gate
+      - spec-drift
+      - blockers
+  id: ari:cloud:ecosystem::app/886bb045-4f55-45af-9e88-129539a712ad
