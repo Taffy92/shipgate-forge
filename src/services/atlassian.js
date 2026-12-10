@@ -323,8 +323,10 @@ export async function seedJudgeDemoScenario(projectKey) {
   if (metaRes.ok) {
     const meta = await metaRes.json();
     const types = meta.issueTypes || meta.values || [];
-    const taskType = types.find((t) => /task|story/i.test(t.name) && !t.subtask) || types.find((t) => !t.subtask);
-    const bugType = types.find((t) => /bug/i.test(t.name) && !t.subtask) || taskType;
+    const standardTypes = types.filter((t) => !t.subtask && (t.hierarchyLevel === undefined || t.hierarchyLevel === 0));
+    const pool = standardTypes.length > 0 ? standardTypes : types.filter((t) => !t.subtask);
+    const taskType = pool.find((t) => /task|story|任务|故事/i.test(t.name)) || pool[0];
+    const bugType = pool.find((t) => /bug|defect|缺陷/i.test(t.name)) || taskType;
     taskTypeId = taskType?.id;
     bugTypeId = bugType?.id;
   }

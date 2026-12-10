@@ -146,7 +146,7 @@ export function isHighPriority(priorityName) {
 
 export function isBugType(issueTypeName) {
   const t = (issueTypeName || '').toLowerCase();
-  return t.includes('bug') || t.includes('defect') || t.includes('incident');
+  return /bug|defect|incident|缺陷|故障|バグ|fehler/.test(t);
 }
 
 /**

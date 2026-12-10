@@ -205,6 +205,19 @@ test('auditSingleIssue flags missing AC, unassigned high priority, and upstream 
   assert.ok(codes.includes('UNASSIGNED_ISSUE'));
 });
 
+test('evaluateReleaseReadiness recognizes localized Jira bug types (e.g. 缺陷)', () => {
+  const localizedBug = structuredClone(SAMPLE_ISSUES[0]);
+  localizedBug.fields.issuetype = { name: '缺陷' };
+  const audit = evaluateReleaseReadiness({
+    projectKey: 'SHIP',
+    releaseName: 'v2.4.0',
+    issues: [localizedBug],
+    specPages: [SAMPLE_SPEC],
+  });
+  assert.equal(audit.totals.openHighBugs, 1);
+  assert.ok(audit.policyViolations.some((v) => v.rule === 'MAX_OPEN_HIGH_BUGS'));
+});
+
 test('SHA-256 hash-chained release ledger verifies valid chains and catches 1-byte tampering', () => {
   const audit1 = evaluateReleaseReadiness({
     projectKey: 'SHIP',
